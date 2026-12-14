@@ -70,7 +70,7 @@ function updateMusicUI(isPlaying, blocked = false) {
   if (isPlaying) {
     musicLabel.textContent = "إيقاف الأغنية";
   } else {
-    musicLabel.textContent = blocked ? "اضغط لتشغيل الأغنية" : "تشغيل الأغنية";
+    musicLabel.textContent = blocked ? "اسحب أو اضغط للتشغيل" : "تشغيل الأغنية";
   }
 }
 
@@ -86,20 +86,47 @@ async function startSong() {
   }
 }
 
-function removeUnlockListeners() {
-  document.removeEventListener("click", handleFirstInteraction);
-  document.removeEventListener("touchend", handleFirstInteraction);
-  document.removeEventListener("keydown", handleFirstInteraction);
+const UNLOCK_EVENTS = [
+  "touchstart",
+  "touchmove",
+  "touchend",
+  "pointerdown",
+  "pointerup",
+  "click",
+  "wheel",
+  "keydown",
+];
+
+let isUnlocking = false;
+
+function addUnlockListeners() {
+  for (const eventName of UNLOCK_EVENTS) {
+    document.addEventListener(eventName, handleFirstInteraction, { passive: true });
+  }
 }
 
-function handleFirstInteraction(event) {
-  removeUnlockListeners();
+function removeUnlockListeners() {
+  for (const eventName of UNLOCK_EVENTS) {
+    document.removeEventListener(eventName, handleFirstInteraction);
+  }
+}
+
+async function handleFirstInteraction(event) {
   // إذا ضغط المستخدم على الزر نفسه، سيتولى معالج الزر التشغيل دون تكرار
   if (event.target && event.target.closest("#music-toggle-btn")) {
     return;
   }
-  if (song.paused) {
-    startSong();
+  if (isUnlocking || !song.paused) {
+    return;
+  }
+
+  isUnlocking = true;
+  const started = await startSong();
+  isUnlocking = false;
+
+  // لا نحذف المستمعات إلا بعد نجاح التشغيل فعليًا حتى تلتقط السحبة التالية إذا رفض المتصفح
+  if (started) {
+    removeUnlockListeners();
   }
 }
 
@@ -122,12 +149,10 @@ musicBtn.addEventListener("click", async () => {
 
 updateMusicUI(false);
 
-// محاولة التشغيل التلقائي فور فتح الصفحة، وإذا منعه المتصفح يبدأ مع أول لمسة أو ضغطة
+// محاولة التشغيل التلقائي فور فتح الصفحة، وإذا منعه المتصفح يبدأ مع أي سحبة أو لمسة
 (async () => {
   const started = await startSong();
   if (!started) {
-    document.addEventListener("click", handleFirstInteraction, { once: true });
-    document.addEventListener("touchend", handleFirstInteraction, { once: true });
-    document.addEventListener("keydown", handleFirstInteraction, { once: true });
+    addUnlockListeners();
   }
 })();
