@@ -64,6 +64,7 @@ function ensureStartTime() {
 
 function updateMusicUI(isPlaying, blocked = false) {
   musicBtn.classList.toggle("is-playing", isPlaying);
+  musicBtn.classList.toggle("needs-interaction", !isPlaying && blocked);
   musicBtn.setAttribute("aria-pressed", String(isPlaying));
   musicIcon.innerHTML = isPlaying ? PAUSE_SVG : PLAY_SVG;
   if (isPlaying) {
@@ -86,7 +87,8 @@ async function startSong() {
 }
 
 function removeUnlockListeners() {
-  document.removeEventListener("pointerdown", handleFirstInteraction);
+  document.removeEventListener("click", handleFirstInteraction);
+  document.removeEventListener("touchend", handleFirstInteraction);
   document.removeEventListener("keydown", handleFirstInteraction);
 }
 
@@ -120,11 +122,12 @@ musicBtn.addEventListener("click", async () => {
 
 updateMusicUI(false);
 
-// محاولة التشغيل التلقائي فور فتح الصفحة، وإذا منعه المتصفح يبدأ مع أول ضغطة
+// محاولة التشغيل التلقائي فور فتح الصفحة، وإذا منعه المتصفح يبدأ مع أول لمسة أو ضغطة
 (async () => {
   const started = await startSong();
   if (!started) {
-    document.addEventListener("pointerdown", handleFirstInteraction, { once: true });
+    document.addEventListener("click", handleFirstInteraction, { once: true });
+    document.addEventListener("touchend", handleFirstInteraction, { once: true });
     document.addEventListener("keydown", handleFirstInteraction, { once: true });
   }
 })();
